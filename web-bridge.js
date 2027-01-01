@@ -202,9 +202,12 @@
     var scheme = (u.split(':')[0] || '').toLowerCase();
     if (!/^(https?|tel|mailto)$/.test(scheme)) return;
     if (scheme === 'tel') { try { window.location.href = u; } catch (e) {} return; }
+    // 'noopener' 를 windowFeatures 로 넘기면 window.open 이 null 을 돌려줘서 새 탭이 아닌
+    // 현재 창 이동으로 폴백하게 된다(iOS Safari). 새 탭으로 열고 opener 만 끊는다.
     var w = null;
-    try { w = window.open(u, '_blank', 'noopener'); } catch (e) { w = null; }
-    if (!w) { try { window.location.href = u; } catch (e) {} }
+    try { w = window.open(u, '_blank'); } catch (e) { w = null; }
+    if (w) { try { w.opener = null; } catch (e) {} }
+    else { try { window.location.href = u; } catch (e) {} }
   }
 
   /* ===================== 출발 감시 (앱이 열려 있는 동안) ===================== */
@@ -387,11 +390,15 @@
       });
     } catch (e) {}
     try {
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () {
-          navigator.serviceWorker.register('./sw.js').catch(function () {});
-        });
-      }
+      if (document.readyState === 'complete') registerSW();
+      else window.addEventListener('load', registerSW);
+    } catch (e) {}
+  }
+
+  function registerSW() {
+    try {
+      if (!('serviceWorker' in navigator)) return;
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
     } catch (e) {}
   }
 
