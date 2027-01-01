@@ -20,7 +20,7 @@
    *   비워 두면 지도·1·2·3순위·상세 화면은 그대로 쓰고, 실시간 상태 자리에만
    *   '서버 주소가 아직 설정되지 않았어요' 안내가 보인다.
    * ===================================================================== */
-  var WORKER_BASE_URL = '';
+  var WORKER_BASE_URL = 'https://tt-proxy.hueeya2.workers.dev';
 
   var ID_RE = /^[A-Za-z0-9_-]{1,24}$/;
   var CHUNK = 6;                       // StationApi.kt 와 같은 묶음 크기
