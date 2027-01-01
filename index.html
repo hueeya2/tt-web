@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0284C7">
+<title>TT</title>
+<!-- ===== iPhone 홈 화면(PWA) 메타 ===== -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TT">
+<meta name="application-name" content="TT">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+
+<!-- ===================== HOME ===================== -->
+<div id="homeView" class="home">
+
+  <header class="hhead">
+    <div class="hbrand">
+      <span class="hmono" aria-hidden="true">TT</span>
+      <div class="hbrand-tx">
+        <h1 class="htitle">TT <small>TAMTK · 탐특</small></h1>
+        <p class="hsub">타임특가 되는 충전소만 지도에</p>
+      </div>
+    </div>
+    <button class="hero-btn hrefresh" id="homeRefresh" type="button" aria-label="실시간 상태 새로고침">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>새로고침</span>
+    </button>
+  </header>
+
+  <!-- 실시간 상태 서버(Cloudflare Worker) 주소가 아직 없을 때만 보이는 안내 -->
+  <p class="cfgwarn" id="cfgWarn" hidden role="status"></p>
+
+  <!-- ===== 주변 지도 (카카오맵 + 타임특가 전용 핀) ===== -->
+  <section class="mapcard" id="mapCard" aria-label="내 주변 타임특가 지도">
+    <div class="map" id="map">
+      <div class="kmap" id="kakaoMap" aria-label="카카오맵"></div>
+
+      <button class="ttpill" id="ttPill" type="button" aria-label="타임특가 남은 시간 — 눌러서 시간 설정">
+        <span class="ttdot" aria-hidden="true"></span><span id="ttPillTx">탐특까지 --:--:--</span>
+      </button>
+
+      <div class="mapctl" id="mapCtl" role="group" aria-label="지도 조작">
+        <button type="button" id="zoomIn" aria-label="확대">＋</button>
+        <button type="button" id="zoomOut" aria-label="축소">－</button>
+        <button type="button" id="locBtn" aria-label="내 위치로 이동">
+          <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
+        </button>
+      </div>
+
+      <p class="mapnote" id="mapNote" hidden></p>
+
+      <div class="mapfall" id="mapFallback" hidden role="status" aria-live="polite">
+        <span class="mapfall-ic" aria-hidden="true">TT</span>
+        <p>카카오맵 로딩 대기 — 인터넷·카카오맵 활성화 설정을 확인해 주세요</p>
+      </div>
+
+      <div class="maplegend" id="mapLegend" aria-hidden="true">
+        <span><i class="lg sky"></i>빈 자리</span>
+        <span><i class="lg amber"></i>충전 중·혼잡</span>
+        <span><i class="lg red"></i>특가 대기</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 스마트 자동 추천 배너 ===== -->
+  <button class="rec neutral" id="recCard" type="button" aria-live="polite">
+    <span class="rec-ic" id="recIc" aria-hidden="true">TT</span>
+    <span class="rec-tx"><b id="recTitle">실시간 상태 확인 중…</b><span id="recSub">1·2·3순위 상태를 불러오고 있어요.</span></span>
+    <span class="rec-arrow" id="recArrow" aria-hidden="true">›</span>
+  </button>
+
+  <!-- ===== 즐겨찾기 1·2·3순위 ===== -->
+  <section class="card favsec" id="favCard" aria-label="즐겨찾기 1·2·3순위">
+    <div class="card-h">
+      <h2>즐겨찾기 1·2·3순위</h2>
+      <button class="linkbtn sm" id="addStBtn" type="button">충전소 추가</button>
+    </div>
+    <div class="distbar">
+      <div class="seg sm distseg" id="distSeg" role="group" aria-label="거리 기준">
+        <button type="button" data-dm="me" class="on" aria-pressed="true">내 위치</button>
+        <button type="button" data-dm="home" aria-pressed="false">우리집</button>
+      </div>
+      <button class="distact" id="distAct" type="button">위치 확인</button>
+    </div>
+    <div id="favList" class="favlist"></div>
+    <p class="note">1순위가 사용 중이면 <b>비어 있는 2·3순위</b>를 먼저 알려 드려요. 지도의 <b>TT</b> 핀은 타임특가 운영사(이지차저) 급속 충전소만 띄워요.</p>
+  </section>
+
+  <p class="foot">충전기 상태 자료: evchargerkorea.com (한국환경공단 전기자동차 충전소 정보) · 환경부 API 특성상 약 2~5분 지연 가능<br>
+  기록·설정은 이 기기에 저장돼요 · TT (TAMTK) v1.0.4 · 웹앱<br>
+  아이폰 홈 화면에 추가하면 앱처럼 열려요 · 출발 감시 알림은 앱이 화면에 떠 있는 동안에만 울려요<br>
+  <button class="updbtn" id="updBtn" type="button">새 버전 확인</button></p>
+  <p class="updmsg" id="updMsg" role="status"></p>
+</div>
+
+<!-- ===================== DETAIL ===================== -->
+<div id="detailView" hidden>
+
+  <div class="dbar">
+    <button class="backbtn" id="backHome" type="button">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>홈
+    </button>
+    <span class="dcrumb" id="dCrumb"></span>
+  </div>
+
+  <!-- ===== HERO ===== -->
+  <section class="hero" id="hero" aria-label="충전소 현재 상태">
+    <div class="hero-top">
+      <div class="brand">
+        <span class="mono" aria-hidden="true">TT</span>
+        <div class="brand-tx">
+          <h1>TT</h1>
+          <p class="brand-full">TAMTK · 탐특</p>
+          <p class="hero-sub" id="heroSub">계양산 공영주차장 · 이지차저 22:00 타임특가</p>
+        </div>
+      </div>
+      <button class="hero-btn" id="refreshBtn" type="button" aria-label="실시간 상태 새로고침">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>새로고침</span>
+      </button>
+    </div>
+
+    <div class="hero-status">
+      <p class="hero-kicker" id="heroKicker">이지차저 200kW 급속 1기</p>
+      <p class="hero-big" id="heroBig">확인 중</p>
+      <p class="hero-line" id="heroLine">실시간 상태를 불러오는 중…</p>
+      <p class="hero-sk" id="heroSk"></p>
+    </div>
+
+    <div class="hero-foot">
+      <span class="deal" id="dealBadge">타임특가 시간 확인 중</span>
+      <p class="hero-meta" id="heroMeta">환경부 데이터 · 약 2~5분 지연 가능</p>
+    </div>
+  </section>
+
+  <!-- ===== STATUS ===== -->
+  <section class="card" id="statusCard" aria-label="충전기 상태">
+    <div class="card-h"><h2 id="statusH2">충전기 3기 상태</h2><span class="card-tag" id="statusTag"></span></div>
+    <div id="groups"></div>
+    <p class="note">출처 evchargerkorea.com · 한국환경공단 전기자동차 충전소 정보. 운영사가 보내는 값이라 실제와 2~5분 차이가 날 수 있어요.</p>
+  </section>
+
+  <!-- ===== TRIP ===== -->
+  <section class="card" id="tripCard" aria-label="출발·헛걸음 방지 타이머">
+    <div class="card-h"><h2>출발 · 헛걸음 방지</h2></div>
+
+    <p class="mini-label">갈 때 걸리는 시간</p>
+    <div class="chips" id="travelChips" role="group" aria-label="이동 시간">
+      <button class="chip" type="button" data-min="5">5분</button>
+      <button class="chip" type="button" data-min="10">10분</button>
+      <button class="chip" type="button" data-min="15">15분</button>
+      <button class="chip" type="button" data-min="20">20분</button>
+    </div>
+
+    <div id="tripIdle">
+      <button class="primary" id="startBtn" type="button">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="2" x2="14" y2="2"/><line x1="12" y1="14" x2="15" y2="11"/><circle cx="12" cy="14" r="8"/></svg>출발하기
+      </button>
+      <p class="hint">출발하기를 누르면 도착까지 남은 시간을 세고, 그사이 상태가 바뀌면 바로 알려 드려요. (웹앱은 화면이 켜져 있을 때 알림이 울려요)</p>
+    </div>
+
+    <div id="tripActive" hidden>
+      <div class="trip">
+        <p class="trip-label" id="tripLabel">도착까지 남은 시간</p>
+        <p class="trip-big" id="tripBig">10:00</p>
+        <p class="trip-elapsed" id="tripElapsed">출발 후 00:00</p>
+        <div class="progress" aria-hidden="true"><i id="tripBar"></i></div>
+        <p class="trip-live" id="tripLive"></p>
+      </div>
+      <button class="trip-cancel" id="tripCancel" type="button">출발 취소</button>
+    </div>
+
+    <div class="result-block">
+      <p class="result-title" id="resultTitle">도착 결과 기록</p>
+      <div class="results" role="group" aria-label="도착 결과">
+        <button class="result r-ok" type="button" data-r="ok"><span class="dot">충전 성공</span></button>
+        <button class="result r-fail" type="button" data-r="fail"><span class="dot">헛걸음</span><small>(선점됨)</small></button>
+        <button class="result r-bad" type="button" data-r="bad"><span class="dot">점검·고장</span></button>
+      </div>
+      <p class="result-toast" id="resultToast" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <!-- ===== CHART ===== -->
+  <section class="card" id="chartCard" aria-label="시간대별 헛걸음 패턴">
+    <div class="card-h">
+      <h2>시간대별 헛걸음 패턴</h2>
+      <div class="seg sm" id="daySeg" role="group" aria-label="평일·주말">
+        <button type="button" data-d="wd" class="on">평일</button>
+        <button type="button" data-d="we">주말</button>
+      </div>
+    </div>
+    <p class="chart-sum" id="chartSummary"></p>
+    <div class="chart" id="chartBars" aria-hidden="true"></div>
+    <div class="legend">
+      <span><i class="ok"></i>충전 성공</span>
+      <span><i class="warn"></i>점검·고장</span>
+      <span><i class="fail"></i>헛걸음</span>
+      <span>막대 높이 = 방문 횟수</span>
+    </div>
+    <div class="hstats" id="hourStats"></div>
+    <div class="recent" id="recentWrap"></div>
+  </section>
+
+  <!-- ===== CALCULATOR ===== -->
+  <section class="card" id="calcCard" aria-label="타임특가 예상 요금 계산">
+    <div class="card-h"><h2>타임특가 예상 요금</h2><span class="card-tag" id="calcTag"></span></div>
+    <p class="calc-now" id="calcNow">지금 시각 확인 중…</p>
+
+    <div class="car-box" id="carBox">
+      <button class="car-head" id="carHead" type="button" aria-expanded="false" aria-controls="carBody">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14M6.5 17l-1.2-5.2L7 7h10l1.7 4.8L17.5 17"/><circle cx="7.5" cy="17" r="1.6"/><circle cx="16.5" cy="17" r="1.6"/><path d="M5.6 12h12.8"/></svg>
+        <span class="car-head-tx">
+          <b id="carName">내 차 설정</b>
+          <small id="carMeta">차를 고르면 배터리 %로 바로 계산해요</small>
+        </span>
+        <span class="car-chev" aria-hidden="true">›</span>
+      </button>
+      <div class="car-body" id="carBody" hidden>
+        <p class="mini-label" style="margin-top:10px">내 차 고르기 <span class="car-opt">· 아직 아무것도 선택되지 않음</span></p>
+        <div class="carpicks" id="carPresets" role="group" aria-label="전기차 모델"></div>
+        <label class="field">
+          <span>차 이름</span>
+          <input type="text" id="carNameIn" maxlength="24" placeholder="예: 내 EV6" autocomplete="off">
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>배터리 용량 (kWh)</span>
+            <input type="number" inputmode="decimal" id="carKwh" min="10" max="250" step="0.1" placeholder="예: 77.4">
+          </label>
+          <label class="field">
+            <span>최대 급속 출력 (kW)</span>
+            <input type="number" inputmode="numeric" id="carKw" min="10" max="600" step="5" placeholder="예: 350">
+          </label>
+        </div>
+        <div class="car-actions">
+          <button class="chip on car-save" id="carSave" type="button">이 차로 저장</button>
+          <button class="chip car-clear" id="carClear" type="button">차 설정 해제</button>
+        </div>
+        <p class="note" id="carNote">모델을 고르면 배터리·출력이 채워지고 직접 고칠 수 있어요. 저장한 설정은 이 기기에만 남아요.</p>
+      </div>
+    </div>
+
+    <div class="seg" id="calcModeSeg" role="group" aria-label="계산 방식">
+      <button type="button" data-mode="pct">% 모드 (현재→목표)</button>
+      <button type="button" data-mode="kwh">kWh 직접 입력</button>
+    </div>
+
+    <div id="pctPane" hidden>
+      <div class="pct-row">
+        <div class="pct-head"><span class="mini-label">현재 배터리</span><span class="pct-val"><b id="curVal">30</b>%</span></div>
+        <input type="range" id="curRange" min="0" max="95" step="5" value="30" aria-label="현재 배터리 %">
+      </div>
+      <div class="pct-row">
+        <div class="pct-head"><span class="mini-label">목표 배터리</span><span class="pct-val"><b id="tgtVal">80</b>%</span></div>
+        <input type="range" id="tgtRange" min="5" max="100" step="5" value="80" aria-label="목표 배터리 %">
+      </div>
+      <p class="mini-label" style="margin-top:10px">빠른 선택</p>
+      <div class="chips" id="pctChips" role="group" aria-label="빠른 선택">
+        <button class="chip" type="button" data-cur="20" data-tgt="80">20→80%</button>
+        <button class="chip" type="button" data-cur="30" data-tgt="80">30→80%</button>
+        <button class="chip" type="button" data-cur="10" data-tgt="80">10→80%</button>
+        <button class="chip" type="button" data-cur="20" data-tgt="90">20→90%</button>
+      </div>
+      <p class="note" id="pctNote">200kW 급속 1기 기준으로, 80%를 넘으면 충전 속도가 줄어드는 것까지 반영했어요.</p>
+    </div>
+
+    <div id="kwhPane">
+      <p class="mini-label">충전량</p>
+      <div class="chips" id="kwhChips" role="group" aria-label="충전량 선택">
+        <button class="chip" type="button" data-kwh="20">20</button>
+        <button class="chip" type="button" data-kwh="30">30</button>
+        <button class="chip" type="button" data-kwh="40">40</button>
+        <button class="chip" type="button" data-kwh="50">50</button>
+        <button class="chip" type="button" data-kwh="60">60</button>
+      </div>
+      <div class="slider-row">
+        <input type="range" id="kwhRange" min="10" max="90" step="5" value="40" aria-label="충전량 kWh">
+        <span class="kwh-val"><b id="kwhVal">40</b> kWh</span>
+      </div>
+    </div>
+
+    <p class="mini-label" style="margin-top:12px">적용 단가</p>
+    <div class="seg" id="rateSeg" role="group" aria-label="적용 단가">
+      <button type="button" data-r="event">타임특가</button>
+      <button type="button" data-r="normal">일반</button>
+    </div>
+
+    <div class="calc-out">
+      <p class="calc-big"><span id="calcCost">0</span><span class="unit">원</span></p>
+      <p class="calc-sub" id="calcSub"></p>
+      <p class="calc-need" id="calcNeed"></p>
+      <p class="calc-rate" id="calcRate"></p>
+    </div>
+
+    <details class="settings" id="rateDetails">
+      <summary>
+        <span class="chev" aria-hidden="true">›</span>요금 · 시간 직접 설정
+        <span class="ex-chip">예시값 · 직접 수정</span>
+      </summary>
+      <div class="field-row">
+        <label class="field">
+          <span>타임특가 단가 <em>예시값</em></span>
+          <input type="number" inputmode="numeric" id="inEvent" min="1" max="5000" step="1">
+        </label>
+        <label class="field">
+          <span>일반 단가 <em>예시값</em></span>
+          <input type="number" inputmode="numeric" id="inNormal" min="1" max="5000" step="1">
+        </label>
+      </div>
+      <div class="field-row">
+        <label class="field">
+          <span>타임특가 시작</span>
+          <input type="time" id="inStart" step="60">
+        </label>
+        <label class="field">
+          <span>타임특가 종료 <em>예시값</em></span>
+          <input type="time" id="inEnd" step="60">
+        </label>
+      </div>
+      <button class="linkbtn" id="resetCfg" type="button">예시값(기본값)으로 되돌리기</button>
+      <p class="note">시작 22:00은 확인된 값이에요. 종료 시각과 단가는 예시값이니 이지차저 앱에 나온 실제 조건으로 바꿔 주세요. 바꾼 값은 이 기기에 저장돼요.</p>
+    </details>
+
+    <div class="memo-wrap">
+      <label for="cardMemo">삼성 iD EV 카드 메모</label>
+      <textarea id="cardMemo" rows="2" placeholder="예: 삼성 iD EV 카드 혜택 메모"></textarea>
+    </div>
+  </section>
+
+  <!-- ===== LINKS ===== -->
+  <section class="card" id="linksCard" aria-label="길찾기와 공유, 문의">
+    <div class="card-h"><h2>길찾기 · 공유 · 문의</h2></div>
+
+    <div class="nav-grid">
+      <a class="navbtn key" id="naverLink" href="https://map.naver.com/p/search/%EA%B3%84%EC%96%91%EC%82%B0%20%EA%B3%B5%EC%98%81%EC%A3%BC%EC%B0%A8%EC%9E%A5">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span><b>네이버 지도</b><small id="naverSub">목적지 검색 · 계양산공영주차장</small></span>
+      </a>
+      <button class="navbtn share-kia" id="shareCarBtn" type="button">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        <span><b>현기차 앱으로 공유</b><small>Kia 앱 · 기아 커넥트 · 블루링크 · myHyundai</small></span>
+      </button>
+      <a class="navbtn wide" id="googleLink" href="https://maps.google.com/?q=37.547302,126.7265684">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span><b>구글 지도</b><small id="googleSub">37.547302, 126.7265684</small></span>
+      </a>
+    </div>
+    <p class="nav-tip">공유를 누르면 공유 시트가 열려요. <b>Kia 앱(기아 커넥트)</b>을 고르면 목적지가 차로 바로 전송돼요. 블루링크 · myHyundai도 같은 방법이에요.</p>
+    <p class="share-toast" id="shareToast" aria-live="polite"></p>
+
+    <div class="addr-box">
+      <div class="addr-top">
+        <p class="addr-label">주소 <span aria-hidden="true">· 길게 눌러 선택 복사</span></p>
+        <button class="copybtn" id="copyAddr" type="button" aria-label="주소 복사">
+          <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span id="copyState" aria-live="polite">복사</span>
+        </button>
+      </div>
+      <p class="addr-text" id="addrText">인천광역시 계양구 계양산로102번길 4</p>
+    </div>
+
+    <div class="links" id="callRows">
+      <a class="lrow" href="tel:15443332">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <span class="lbody"><b>이지차저 고객센터</b><small>1544-3332 · 200kW 급속 1기</small></span>
+        <svg class="glyph end" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+      <a class="lrow" href="tel:15661704">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <span class="lbody"><b>SK일렉링크 고객센터</b><small>1566-1704 · 100kW 급속 2기</small></span>
+        <svg class="glyph end" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <p class="foot">충전기 상태 자료: evchargerkorea.com (한국환경공단 전기자동차 충전소 정보) · 환경부 API 특성상 약 2~5분 지연 가능<br>
+  기록·설정은 이 기기에 저장돼요 · TT (TAMTK) v1.0.4 · 웹앱<br>
+  iOS Safari(홈 화면 앱 포함)는 백그라운드 실행을 제한해요 — 출발 감시 알림은 앱이 화면에 떠 있는 동안에만 울려요</p>
+</div>
+
+</main>
+
+<!-- ===================== SHEETS ===================== -->
+<div class="shade" id="sheetShade" hidden></div>
+
+<div class="sheet" id="sheetPick" hidden role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-h">
+    <h3 id="pickTitle">2순위 충전소</h3>
+    <button class="xbtn" id="pickClose" type="button">닫기</button>
+  </div>
+  <div id="pickCur"></div>
+  <label class="picksearch">
+    <input type="search" id="pickSearch" placeholder="이름·주소 검색, 또는 ID (예: EC280124)" autocomplete="off" enterkeyhint="search">
+  </label>
+  <p class="pickhint" id="pickHint">타임특가 운영사(이지차저) 급속 충전소만 모았어요. 줄 오른쪽 <b>특가</b> 스위치로 지도 표시를 켜고 끌 수 있어요.</p>
+  <div class="picklist" id="pickList"></div>
+</div>
+
+<div class="sheet" id="sheetTT" hidden role="dialog" aria-modal="true" aria-labelledby="ttTitle">
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-h">
+    <h3 id="ttTitle">타임특가 시간 설정</h3>
+    <button class="xbtn" id="ttClose" type="button">닫기</button>
+  </div>
+  <p class="note" id="ttWho" style="margin:0 0 4px"></p>
+  <div class="field-row">
+    <label class="field">
+      <span>타임특가 시작</span>
+      <input type="time" id="ttStart" step="60">
+    </label>
+    <label class="field">
+      <span>타임특가 종료 <em>예시값</em></span>
+      <input type="time" id="ttEnd" step="60">
+    </label>
+  </div>
+  <button class="primary" id="ttSave" type="button">이 시간으로 저장</button>
+  <p class="note">시작 22:00은 확인된 값이에요. 종료 시각은 예시값이니 실제 조건으로 바꿔 주세요. 여기서 바꾼 값은 지도 핀·카운트다운·아래 상세 화면 요금 설정에 모두 같이 쓰여요.</p>
+  <button class="linkbtn" id="ttOpenDetail" type="button">1순위 상세 · 요금 설정 열기</button>
+</div>
+
+<div class="sheet" id="sheetHome" hidden role="dialog" aria-modal="true" aria-labelledby="homeTitle">
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-h">
+    <h3 id="homeTitle">우리집 위치 저장</h3>
+    <button class="xbtn" id="homeClose" type="button">닫기</button>
+  </div>
+  <div class="homecur" id="homeCur"></div>
+  <div class="homeopts">
+    <button class="homeopt" id="homeGps" type="button">
+      <b>현재 GPS를 우리집으로 저장</b>
+      <small id="homeGpsSub">누르면 현재 GPS를 한 번 확인해서 저장해요</small>
+    </button>
+    <button class="homeopt" id="homeCenter" type="button">
+      <b>지도 중심을 우리집으로 저장</b>
+      <small id="homeCenterSub">지금 지도 중심을 우리집 위치로 저장해요</small>
+    </button>
+  </div>
+  <label class="field">
+    <span>또는 충전소 위치로 대신 지정</span>
+    <select id="homeStation">
+      <option value="">충전소 고르기…</option>
+    </select>
+  </label>
+  <p class="note">우리집 좌표는 이 기기에만 저장돼요. 지도 중심·내 위치는 바뀌지 않아요.</p>
+  <p class="updmsg" id="homeMsg" role="status"></p>
+</div>
+
+<script src="web-bridge.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
